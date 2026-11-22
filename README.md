@@ -9,15 +9,17 @@ Click it to open a full HUD popup.
 - **Globe**: orthographic wire-mesh sphere, dotted land masses, optional coastlines,
   an x-ray far side, depth-faded dots and an atmosphere glow. Pulsing endpoint
   markers for your location and the ping target, joined by an animated link arc.
-- **Status**: ONLINE / NO ROUTE / OFFLINE, ping latency, public or LAN IPv4, and
+- **Status**: ONLINE / NO ROUTE / OFFLINE, ping latency, public and LAN IPv4, and
   current rates.
 - **Traffic chart**: upload above the baseline and download mirrored below it,
   with one coloured line per device, auto-scaled or logarithmic.
-- **Multiple devices**: add any interfaces in *Properties → Appearance*, each
-  with its own chart colour. With no devices added, all physical NICs are
-  combined (bridges, veth and docker are skipped to avoid double counting).
-- **Everything toggleable**: globe, chart, state, ping, IP, rates, upload and
-  download, background, dot grid and corner frame.
+- **Multiple devices**: add interfaces in *Properties → Appearance → Network
+  devices*, each with its own chart colour. With no devices added, the chart
+  combines all physical interfaces. If there are no physical interfaces, it
+  combines all interfaces except loopback.
+- **Panel visibility**: toggle the globe, chart, connection and VPN state,
+  ping, internal and external IP addresses, rates, upload, download, background,
+  dot grid and corner frame in *Appearance → Show in panel*.
 - **Live traffic**: the places you're connected to light up on the globe as
   traffic flows, located offline.
 - **VPN tunnel**: drawn from you to the VPN server while connected.
@@ -37,14 +39,25 @@ cd packaging/arch && makepkg -si
 Then restart the panel (`xfce4-panel -r`) and add **Net Visual** from
 *Panel → Add New Items*.
 
-Development build:
+From the repository root, `./build.sh` forces a clean Arch package build and
+install, then restarts the panel.
+
+### Development build
+
+The build requires a C compiler, Meson 0.60 or later, Ninja, GTK 3.22 or later,
+the Xfce panel development libraries (4.16 or later), libxfce4ui, libxfce4util,
+libsoup 3, JSON-GLib and libmaxminddb.
 
 ```sh
 meson setup build && ninja -C build
-./build/nv-demo                # live HUD in a window
-./build/nv-demo --png DIR      # render sample PNGs with synthetic data
-./build/nv-demo --probe eno1   # print sampled stats for interfaces
+./build/nv-demo                          # live HUD in a window
+mkdir -p build/screenshots
+./build/nv-demo --png build/screenshots  # render sample PNGs with synthetic data
+./build/nv-demo --probe eno1             # print sampled stats for eno1
 ```
+
+Replace `eno1` with your interface name or omit it to probe the automatic
+aggregate.
 
 ## External address & location lookup
 
@@ -56,29 +69,35 @@ meson setup build && ninja -C build
 - **Location service** is a URL template where `{ip}` is replaced by the address
   to locate, for example `https://ipwho.is/{ip}`. It's used when the address
   service doesn't return a location (ifconfig.me, ipify, icanhazip), and to place
-  the ping target on the globe. Set it to *None* to skip location lookups.
+  the ping target on the globe when the local database has no match. Set it to
+  *None* to skip requests to the separate location service.
 
 JSON responses are read using the common field names (`ip`/`query`,
 `loc`/`lat`/`latitude`, `lon`/`longitude`, `city`, `country`/`country_code`,
 including a nested `location` object), so most geo-IP services work as custom
 URLs. **Look up now** runs the lookup immediately and shows the result.
 
-Lookups repeat every 30 minutes by default. Turn them off entirely, or use a
-manual home location instead. Note that ip-api.com's free tier is HTTP only
-(unencrypted). Ping uses the system `ping` binary.
+Lookups repeat every 30 minutes by default. Disable *Look up public address and
+location online* to turn off online lookups. *Use a manual home location* sets
+the globe's home marker independently of the online lookup setting. The
+ip-api.com preset uses unencrypted HTTP. Ping uses the system `ping` binary
+and defaults to checking `1.1.1.1` every five seconds.
 
 ## VPN control
 
-*Properties → VPN* takes a name, the device to watch, and connect and
-disconnect commands. The VPN counts as connected while that device exists and
-is administratively up (`IFF_UP` in `/sys/class/net/<dev>/flags`), which works
+In *Properties → VPN*, select *Enable VPN control* and enter a name, the
+device to watch, and both connect and disconnect commands. The VPN counts as
+connected while that device exists and is administratively up
+(`IFF_UP` in `/sys/class/net/<dev>/flags`), which works
 for WireGuard and tun devices that report `operstate` as "unknown".
 
 Toggle it from the switch in the popup HUD, the panel's right-click menu, a
-middle click on the plugin, or by setting left click to *Toggle the VPN*. The
-panel shows `VPN ON` / `VPN OFF`, which you can hide with *Show in panel → VPN
-state*. When the state changes, ping and the external address lookup run
-again.
+middle click on the plugin, or by setting *Network → Popup HUD → Left click*
+to *Toggle the VPN*. With VPN control enabled and a device configured, the
+panel shows `VPN ON` / `VPN OFF`, using
+the configured VPN name. Hide it with *Appearance → Show in panel → VPN state*.
+When the state changes, the plugin reruns ping and refreshes the external
+address if those checks are enabled.
 
 Commands run with `/bin/sh -c` without a terminal, so `sudo` can't prompt for
 a password. Use `pkexec`, `nmcli`, or a systemd unit (polkit prompts instead),
@@ -115,10 +134,11 @@ The globe shows the places you're exchanging traffic with as they happen:
 - **HUD**: the popup lists the three busiest places.
 - **Tooltip**: lists the four busiest.
 
-**Labels for new places** (*Globe → Layers*, on by default): when a place
-first appears, or becomes busy again after 30 s of quiet, a callout with its
+**Label new places with their location and address** (*Globe → Layers*, on
+by default) shows a callout when a place first appears or becomes busy again
+after 30 s of quiet. The callout shows its
 location, remote address and the programs talking to it (for example
-`▸ firefox, slack +1`, busiest first) fades in next to it. It stays for *Show labels
+`▸ firefox, slack +1`, busiest first). It stays for *Show labels
 for* seconds (5 by default), then fades out.
 
 - **Steady traffic:** places with ongoing traffic aren't relabelled.
@@ -135,7 +155,8 @@ for* seconds (5 by default), then fades out.
   without overlapping and stay readable at the zoom viewport's rim.
 - **Where:** they appear in the popup. The panel globe is too small for them.
 
-**Focus on traffic** (*Globe → Motion*, on by default) works like this:
+**Focus on traffic** (*Globe → Motion*, on by default) requires live traffic to
+be enabled under *Globe → Layers*.
 
 - **Stops on busy places:** while any place moves more than the focus
   threshold (2 KB/s by default), the globe stops rotating and turns to it,
@@ -175,14 +196,20 @@ so each interface's traffic that TCP doesn't explain is shared between its
 connected UDP sockets. When devices are listed in *Appearance*, only
 connections on those devices (and the VPN device) are shown.
 
-Addresses are located **offline only**, with a city-level MaxMind DB
+Live traffic addresses are located **offline only**, with a city-level MaxMind DB
 (`.mmdb`), so the addresses you connect to are never sent to a lookup service.
 *Network → Live traffic locations → Download DB-IP City Lite* fetches the free
 [DB-IP](https://db-ip.com) database (about 60 MB, CC BY 4.0) to
-`~/.local/share/xfce4-net-visual/`. GeoLite2-City or any other city `.mmdb` in
-`/usr/share/GeoIP` or `/var/lib/GeoIP` is picked up too. With a database,
-your own location and the ping target are also located offline, and the
-location service is only asked when the database has no answer.
+`$XDG_DATA_HOME/xfce4-net-visual/dbip-city-lite.mmdb` (normally under
+`~/.local/share`). Enter a custom file under *Database (.mmdb)* or leave it
+empty for automatic discovery. The search checks the downloaded copy, known
+system database paths, and files with `city` in the name and an `.mmdb`
+extension in `/usr/share/GeoIP` or `/var/lib/GeoIP`.
+
+If the public address service includes a location, the plugin uses it.
+Otherwise it checks the local database for your public address before trying
+the separate location service. For the ping target and VPN server address,
+the local database is checked first.
 
 ## Land data
 
