@@ -1,0 +1,9 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=Net Visual
+Comment=Futuristic network monitor with a rotating wire-mesh globe and traffic chart
+Icon=network-workgroup
+X-XFCE-Module=netvisual
+X-XFCE-Internal=FALSE
+X-XFCE-Unique=FALSE
+X-XFCE-API=2.0
