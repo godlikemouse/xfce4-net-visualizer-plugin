@@ -1,4 +1,7 @@
-# xfce4-net-visual
+# xfce4-net-visualizer-plugin
+
+![Screenshot](https://github.com/user-attachments/assets/59281ffa-66ff-47a1-b0ea-cafa64a7600c)
+![Click Screenshot](https://github.com/user-attachments/assets/6eb5e5a6-29a9-4909-8952-9eb1a851a640)
 
 A futuristic network monitor for the Xfce panel: a rotating 3D wire-mesh globe
 with dotted continents, connection state, ping, and an up/down traffic chart.
