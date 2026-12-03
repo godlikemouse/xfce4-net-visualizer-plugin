@@ -33,6 +33,12 @@ Click it to open a full HUD popup.
   less important status lines are dropped. The globe is kept to the last.
   The tooltip and popup always show the full details.
 
+## Yay install
+
+```sh
+yay -S xfce4-net-visualizer-plugin
+```
+
 ## Build & install (Arch)
 
 ```sh
